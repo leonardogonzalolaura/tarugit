@@ -20,6 +20,8 @@ interface HistoryPanelProps {
   currentBranch: string;
   onRefresh?: () => void;
   onConflictOperation?: (op: { type: 'cherry-pick'; originalBranch: string }) => void;
+  /** Cuando hay un cherry-pick/merge con conflicto activo, evita que el historial siga recargando */
+  conflictOperation?: boolean;
   /** Cuando es true, oculta el panel de diff interno y llama onCommitSelect */
   compactMode?: boolean;
   onCommitSelect?: (commit: ExtendedCommitInfo | null, fileDiffs: FileDiff[]) => void;
@@ -48,6 +50,12 @@ export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOpe
   const [showSquashForm, setShowSquashForm] = useState(false);
   const [squashing, setSquashing] = useState(false);
   const [isApplyingCherryPick, setIsApplyingCherryPick] = useState(false);
+  const [isConflictActive, setIsConflictActive] = useState(false);
+  
+  // Sincroniza el estado de conflicto activo con el prop conflictOperation
+  useEffect(() => {
+    setIsConflictActive(Boolean(conflictOperation));
+  }, [conflictOperation]);
 
   // Resize
   const [listWidth, setListWidth] = useState(30);
@@ -102,9 +110,11 @@ export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOpe
     // Si el panel está oculto, marca pendiente y recarga al volver a ser visible
     let unlisten: (() => void) | null = null;
     listen<void>('repo-changed', () => {
-      if (isVisible) {
+      if (isVisible && !isConflictActive) {
         loadHistory();
         loadBranches();
+      } else if (isVisible && isConflictActive) {
+        // El cherry‑pick con conflicto está en curso: no recargamos historial hasta que termine
       } else {
         pendingRefresh.current = true;
       }
@@ -115,12 +125,12 @@ export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOpe
 
   // Cuando el panel vuelve a ser visible, ejecutar la recarga pendiente si la hay
   useEffect(() => {
-    if (isVisible && pendingRefresh.current) {
+    if (isVisible && !isConflictActive && pendingRefresh.current) {
       pendingRefresh.current = false;
       loadHistory();
       loadBranches();
     }
-  }, [isVisible]);
+  }, [isVisible, isConflictActive]);
 
   const loadHistory = async (autoSelectFirst = false) => {
     if (!repoPath) return;

@@ -476,6 +476,7 @@ function App() {
                     currentBranch={repoInfo.current_branch}
                     onRefresh={refreshAll}
                     onConflictOperation={handleConflictDetected}
+                    conflictOperation={!!conflictOperation}
                     compactMode
                     isVisible={leftTab === 'history'}
                     onCommitSelect={(commit, diffs) => {
