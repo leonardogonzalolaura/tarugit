@@ -1189,6 +1189,16 @@ pub fn cherry_pick_continue(repo_path: String) -> Result<String, String> {
     if output.status.success() {
         Ok(stdout)
     } else {
+        // Cherry-pick quedó vacío tras resolver (el archivo quedó igual al destino).
+        // Se auto-salta, igual que hace cherry_pick_commit con commits ya aplicados.
+        if stderr.contains("cherry-pick is now empty") || stderr.contains("allow-empty") {
+            log::info!("cherry-pick --continue resultó vacío tras resolver, ejecutando --skip automáticamente");
+            let _ = create_git_command()
+                .args(["cherry-pick", "--skip"])
+                .current_dir(&repo_path)
+                .output();
+            return Err(format!("CHERRY_PICK_EMPTY: El commit no tiene cambios nuevos tras resolver el conflicto. El cherry-pick fue omitido automáticamente."));
+        }
         Err(format!("Error al continuar cherry-pick:\n{}\n{}", stdout, stderr))
     }
 }

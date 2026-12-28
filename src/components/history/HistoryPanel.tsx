@@ -7,6 +7,7 @@ import { FileDiffViewer } from './FileDiffViewer';
 import { CommitItem } from './CommitItem';
 import { SquashForm } from './SquashForm';
 import { formatDate } from './utils';
+import { toast } from '../Toast';
 
 export interface ExtendedCommitInfo {
   id: string;
@@ -33,7 +34,7 @@ interface HistoryPanelProps {
 
 const PER_PAGE = 300;
 
-export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOperation, compactMode = false, onCommitSelect, focusCommit, onFocusConsumed, isVisible = true }: HistoryPanelProps) {
+export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOperation, conflictOperation = false, compactMode = false, onCommitSelect, focusCommit, onFocusConsumed, isVisible = true }: HistoryPanelProps) {
   const [commits, setCommits] = useState<ExtendedCommitInfo[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -245,16 +246,20 @@ export function HistoryPanel({ repoPath, currentBranch, onRefresh, onConflictOpe
       }
       if (hasConflict) {
         onConflictOperation?.({ type: 'cherry-pick', originalBranch: currentBranch });
-        // Refrescar antes de mostrar el alert para que los archivos en conflicto ya estén cargados
         await onRefresh?.();
         alert(`⚠️ Cherry-pick detectó conflictos. Revisa la lista de cambios pendientes.`);
       } else {
         await invoke('switch_branch', { repoPath, branchName: currentBranch });
         const applied = commitIds.length - skippedCount;
-        const msg = applied > 0
-          ? `✅ Cherry-Pick exitoso: ${applied} commit(s) aplicado(s) en "${targetBranch}"${skippedCount > 0 ? `\n(${skippedCount} commit(s) omitido(s) por ya estar aplicados)` : ''}`
-          : `ℹ️ Todos los commits seleccionados ya estaban aplicados en "${targetBranch}"`;
-        alert(msg);
+        if (applied === 0) {
+          // Todos los commits estaban ya aplicados o no tenían cambios nuevos
+          toast.info(`Sin cambios nuevos: todas las commits ya coinciden con la rama "${targetBranch}". El cherry-pick se considera completado.`, 5000);
+        } else {
+          const msg = applied > 0
+            ? `✅ Cherry-Pick exitoso: ${applied} commit(s) aplicado(s) en "${targetBranch}"${skippedCount > 0 ? `\n(${skippedCount} commit(s) omitido(s) por no tener cambios nuevos)` : ''}`
+            : `ℹ️ Todos los commits seleccionados ya estaban aplicados en "${targetBranch}"`;
+          alert(msg);
+        }
         setSelectedCommits(new Set());
         await loadHistory();
         onRefresh?.();

@@ -47,6 +47,10 @@ export function useConflictOperations(repoPath: string, filePath: string) {
       return { success: true };
     } catch (e) {
       const errStr = String(e);
+      if (errStr.includes('CHERRY_PICK_EMPTY')) {
+        // El commit no tenía cambios nuevos tras resolver → no es error, se completó
+        return { success: true, hasNextConflict: false, message: 'El commit no tenía cambios nuevos. El cherry-pick fue completado automáticamente.' };
+      }
       if (errStr.toLowerCase().includes('conflict')) {
         return { success: false, hasNextConflict: true, message: 'El siguiente commit también tiene conflictos' };
       }
